@@ -1,0 +1,14 @@
+const fs=require('fs'),z=require('zlib'),crypto=require('crypto');
+process.chdir(__dirname);
+const text=p=>fs.readFileSync(p,'utf8'),raw=p=>fs.readFileSync(p),base=b=>b.toString('base64');
+const lib='vendor/mediapipe/';
+const assets=Object.fromEntries(['earth','night','cloud','sky','taiwan','valley'].map(k=>[k,base(raw('assets/'+k+'.jpg'))]));
+const pack=(name,data)=>assets[name]=base(z.gzipSync(data,{level:8}));
+for(const [key,file] of Object.entries({bundle:'vision_bundle.mjs',loader:'vision_wasm_internal.js',wasm:'vision_wasm_internal.wasm'}))pack(key,raw(lib+file));
+const model=raw('models/hand_landmarker.task');if(crypto.createHash('sha256').update(model).digest('hex')!=='fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1')throw Error('bad model');
+pack('model',model);
+pack('credits',['ScaleLab | 尺度之旅','Earth textures and imagery: NASA Earth Observatory.','Blue Marble Next Generation, July 2004, global and D1 regional, Reto Stöckli, NASA Earth Observatory.','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/', 'NASA Blue Marble clouds, 2002.','https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/','Black Marble 2016, NASA Earth Observatory / NOAA VIIRS.','https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/','Taiwan, EO-1 ALI, Dec 17 2010, NASA Earth Observatory.','https://science.nasa.gov/earth/earth-observatory/landslide-scars-in-taiwan-50936/','The use of NASA imagery does not imply endorsement.','MediaPipe Tasks Vision / hand landmarker float16, v1.','https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',text(lib+'LICENSE'),text(lib+'NOTICE')].join('\n'));
+const js=['const field='+JSON.stringify(text('src/field.glsl'))+';',text('src/detector.js'),...['data','render','objects','hand','app'].map(k=>text('src/'+k+'.js'))].join('\n');
+new Function(js);
+const html=text('src/index.html').replace('%%GUIDE%%',()=>text('src/guide.html')).replace('%%JS%%',()=>js).replace('%%CSS%%',()=>text('src/style.css')).replace('%%ASSETS%%',()=>JSON.stringify(assets));
+fs.writeFileSync('index.html',html);console.log('Built',Buffer.byteLength(html));
